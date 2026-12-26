@@ -213,13 +213,6 @@ bool CAppState::init() {
             g_logger->log(LOG_ERR, "Can't get children: no HIS");
     }
 
-    // exit them if not dry run
-    if (!m_dryRun) {
-        for (const auto& e : m_apps) {
-            e->quit();
-        }
-    }
-
     return true;
 }
 
@@ -252,29 +245,22 @@ bool CAppState::updateState() {
 
     std::erase_if(m_apps, [&table](const auto& e) { return !e->appAlive() && !std::ranges::any_of(table, [&e](const auto& te) { return te == *e; }); });
 
-    // check PIDs
-    if (!m_dryRun) {
-        for (const auto& app : m_apps) {
-            if (!app->appAlive() || app->m_pid <= 0 || app->m_address.empty() /* not a window */ || std::ranges::contains(m_pidsTermedNoWindows, app->m_pid))
-                continue;
+    for (const auto& app : m_apps) {
+        if (!app->appAlive() || app->m_pid <= 0 || app->m_address.empty() /* not a window */)
+            continue;
 
-            const bool HAS_ANY_WINDOWS = std::ranges::any_of(table, [&app](const auto& te) {
-                if (!te.contains("pid"))
-                    return false;
+        const bool HAS_ANY_WINDOWS = std::ranges::any_of(table, [&app](const auto& te) {
+            if (!te.contains("pid"))
+                return false;
 
-                return sc<int>(te["pid"].get_number()) == app->m_pid;
-            });
+            return sc<int>(te["pid"].get_number()) == app->m_pid;
+        });
 
-            if (HAS_ANY_WINDOWS)
-                continue;
+        if (HAS_ANY_WINDOWS)
+            continue;
 
-            // app has no windows, but is alive. Send a SIGTERM.
-            // TODO: maybe make this also repeat every 5s or so?
-            m_pidsTermedNoWindows.emplace_back(app->m_pid);
-
-            g_logger->log(LOG_DEBUG, "App {} with pid {} window was closed, but pid is alive. Sending SIGTERM.", app->m_class, app->m_pid);
-            kill(app->m_pid, SIGTERM);
-        }
+        g_logger->log(LOG_DEBUG, "App {} with pid {} window was closed, but pid is alive. Removing pid's window address.", app->m_class, app->m_pid);
+        app->m_address = {};
     }
 
     g_logger->log(LOG_DEBUG, "Updated state: apps size {}", m_apps.size());
@@ -293,9 +279,9 @@ void CAppState::killAllApps() const {
     }
 }
 
-void CAppState::reexitApps() const {
+void CAppState::exitApps() const {
     if (m_dryRun) {
-        g_logger->log(LOG_TRACE, "CAppState::reexitApps: ignoring, dry run");
+        g_logger->log(LOG_TRACE, "CAppState::exitApps: ignoring, dry run");
         return;
     }
 

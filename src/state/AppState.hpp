@@ -36,7 +36,7 @@ namespace State {
       public:
         CAppState()  = default;
         ~CAppState() = default;
-        
+
         bool m_useLua = false;
 
         CAppState(const CAppState&) = delete;
@@ -47,7 +47,7 @@ namespace State {
         bool                         updateState();
         float                        secondsPassed() const;
         void                         killAllApps() const;
-        void                         reexitApps() const;
+        void                         exitApps() const;
 
         const std::vector<UP<CApp>>& apps() const;
 
@@ -55,7 +55,6 @@ namespace State {
 
       private:
         std::vector<UP<CApp>>                 m_apps;
-        std::vector<int>                      m_pidsTermedNoWindows;
 
         std::chrono::steady_clock::time_point m_started = std::chrono::steady_clock::now();
     };

@@ -238,16 +238,13 @@ void CUI::setTimer() {
             if (counter > COUNTER_MAX) {
                 g_logger->log(LOG_DEBUG, "Re-closing apps");
                 counter = 0;
-                State::state()->reexitApps();
+                State::state()->exitApps();
             }
 
-            if (!State::state()->updateState()) {
-                setTimer();
-                return; // no changes
-            }
-
-            for (const auto& s : m_states) {
-                s->update();
+            if (State::state()->updateState()) {
+                for (const auto& s : m_states) {
+                    s->update();
+                }
             }
 
             setTimer();
@@ -264,6 +261,8 @@ bool CUI::run() {
 
     if (!m_backend)
         return false;
+
+    State::state()->exitApps();
 
     {
         const auto MONITORS = m_backend->getOutputs();
